@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>自态回响 | SOULMEND</title>
+    <style>
+        /* --- 字体与变量 --- */
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Noto+Serif+SC:wght@300;500;700&display=swap');
+
+        :root {
+            --bg-color: #050505;
+            --line-color: #ff0055; /* 海报洋红色 */
+            --accent-gold: #d4af37; /* 海报流沙金 */
+            --text-main: #e0e0e0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Noto Serif SC', serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            /* 深空噪点背景 */
+            background-image: radial-gradient(circle at 50% 50%, #111 0%, #000 100%);
+        }
+
+        /* --- 容器与动画 --- */
+        #app {
+            position: relative;
+            width: 100%; height: 100%;
+            max-width: 480px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .page {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.2, 1, 0.3, 1);
+            z-index: 1;
+            background: var(--bg-color); 
+        }
+        .page.active { opacity: 1; pointer-events: auto; z-index: 10; transform: scale(1); }
+        .page.exit { opacity: 0; transform: scale(1.05) translateY(-10px); filter: blur(10px); }
+
+        /* --- 背景装饰：星轨 --- */
+        .star-track {
+            position: absolute;
+            width: 140vw; height: 140vw;
+            border: 1px solid rgba(255, 0, 85, 0.1);
+            border-radius: 50%;
+            animation: rotate 100s linear infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .star-track::before {
+            content: ''; position: absolute; top: 25%; left: 25%; width: 50%; height: 50%;
+            border: 1px dashed rgba(212, 175, 55, 0.15);
+            border-radius: 50%;
+            animation: rotateReverse 60s linear infinite;
+        }
+        @keyframes rotate { 100% { transform: translate(-50%, -50%) rotate(360deg); } }
+        @keyframes rotateReverse { 100% { transform: rotate(-360deg); } }
+
+        /* --- Page 1: 首页 --- */
+        .title-group { text-align: center; margin-bottom: 60px; z-index: 2; position: relative; }
+        .main-title {
+            font-size: 2.8rem; color: var(--line-color);
+            font-family: 'Noto Serif SC', serif; font-weight: 700;
+            letter-spacing: 5px;
+            text-shadow: 0 0 25px rgba(255, 0, 85, 0.3);
+            margin: 0;
+        }
+        .sub-title {
+            font-family: 'Cinzel', serif; color: var(--accent-gold);
+            font-size: 0.7rem; letter-spacing: 6px; margin-top: 10px;
+            text-transform: uppercase; opacity: 0.8;
+        }
+
+        /* 共鸣石：白矮星风格 */
+        .stone-container {
+            position: relative;
+            width: 160px; height: 160px;
+            display: flex; justify-content: center; align-items: center;
+            cursor: pointer; z-index: 10;
+        }
+        .stone {
+            width: 80px; height: 80px;
+            background: radial-gradient(circle at 30% 30%, #fff, #e0e0e0 60%, #aaa 100%);
+            border-radius: 43% 57% 41% 59% / 52% 38% 62% 48%; /* 不规则 */
+            /* 核心：纯白主体 + 洋红光晕 */
+            box-shadow: 
+                inset -5px -5px 20px rgba(0,0,0,0.2),
+                0 0 30px 5px rgba(255, 0, 85, 0.6),
+                0 0 80px 20px rgba(255, 0, 85, 0.25);
+            filter: blur(0.5px);
+            animation: breathe 5s ease-in-out infinite, float 6s ease-in-out infinite;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .stone-container:hover .stone { transform: scale(1.1); box-shadow: 0 0 50px 10px rgba(255, 0, 85, 0.8), 0 0 100px 40px rgba(255, 0, 85, 0.3); }
+        .stone-container:active .stone { transform: scale(0.9); filter: brightness(1.2); }
+
+        @keyframes breathe {
+            0%, 100% { box-shadow: 0 0 30px 5px rgba(255, 0, 85, 0.6), 0 0 80px 20px rgba(255, 0, 85, 0.25); }
+            50% { box-shadow: 0 0 45px 10px rgba(255, 0, 85, 0.8), 0 0 100px 30px rgba(255, 0, 85, 0.4); }
+        }
+        @keyframes float { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-10px) rotate(3deg); } }
+
+        .enter-hint {
+            margin-top: 50px; font-size: 0.65rem; color: #555; letter-spacing: 3px;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse { 50% { opacity: 0.3; } }
+
+        /* --- Page 2: 引入 --- */
+        .intro-box {
+            width: 80%; text-align: center; line-height: 2; font-size: 0.95rem; color: #ccc;
+        }
+        .intro-box p { margin-bottom: 15px; }
+        .intro-box span { color: var(--line-color); text-shadow: 0 0 10px rgba(255,0,85,0.3); }
+        .intro-box strong { color: var(--accent-gold); font-weight: normal; }
+        
+        .btn-next {
+            margin-top: 40px;
+            background: transparent;
+            border: 1px solid var(--line-color);
+            color: var(--line-color);
+            padding: 12px 35px;
+            font-family: 'Cinzel'; letter-spacing: 2px; font-size: 0.9rem;
+            cursor: pointer; transition: 0.4s;
+        }
+        .btn-next:hover { background: var(--line-color); color: #fff; box-shadow: 0 0 20px var(--line-color); }
+
+        /* --- Page 3: 问卷 (核心优化) --- */
+        .quiz-container {
+            width: 100%; padding: 0 25px;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        .q-progress { color: var(--accent-gold); font-family: 'Cinzel'; font-size: 0.8rem; margin-bottom: 15px; letter-spacing: 2px; }
+        .q-title {
+            text-align: center; font-size: 1.1rem; color: #fff; margin-bottom: 30px;
+            min-height: 60px; display: flex; align-items: center; justify-content: center;
+            line-height: 1.6; text-shadow: 0 2px 5px rgba(0,0,0,0.5);
+        }
+
+        .options-grid { width: 100%; display: flex; flex-direction: column; gap: 20px; }
+        
+        .option-card {
+            position: relative; width: 100%; height: 180px;
+            border-radius: 4px; overflow: hidden; cursor: pointer;
+            border: 1px solid rgba(255,255,255,0.1);
+            background: #080808; transition: 0.3s;
+        }
+        .option-card:hover { border-color: var(--line-color); transform: translateY(-2px); box-shadow: 0 5px 20px rgba(255,0,85,0.2); }
+        
+        .option-bg {
+            width: 100%; height: 100%; object-fit: cover;
+            transition: transform 0.6s, opacity 0.4s;
+            opacity: 0; /* Loading state */
+        }
+        .option-card.loaded .option-bg { opacity: 0.6; } /* 调低图片亮度，突出文字 */
+        .option-card:hover .option-bg { transform: scale(1.05); opacity: 0.8; }
+
+        .option-text {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 2; padding: 0 20px; text-align: center;
+        }
+        .opt-main { font-size: 1rem; color: #fff; margin-bottom: 5px; text-shadow: 0 2px 4px rgba(0,0,0,0.9); font-weight: 500; letter-spacing: 1px; }
+        .opt-sub { font-size: 0.7rem; color: rgba(255,255,255,0.7); font-family: 'Cinzel'; letter-spacing: 1px; }
+
+        /* --- Page 4: 结果与票据 --- */
+        .result-view { display: flex; flex-direction: column; align-items: center; }
+        
+        .ticket-wrap { perspective: 1200px; width: 310px; margin-top: 10px; cursor: pointer; }
+        .ticket {
+            background: #080808;
+            border: 1px solid var(--accent-gold);
+            padding: 25px 20px;
+            position: relative;
+            clip-path: polygon(20px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%, 0 20px);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.9);
+            transform-style: preserve-3d;
+            transition: transform 0.5s;
+        }
+        .ticket:hover { transform: rotateX(5deg) rotateY(5deg); }
+        
+        /* 动态全息光 */
+        .ticket::before {
+            content: ''; position: absolute; top: -100%; left: -100%; width: 300%; height: 300%;
+            background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,0.05) 45%, rgba(255, 0, 85, 0.05) 50%, transparent 55%);
+            animation: holo 6s infinite linear; pointer-events: none;
+        }
+        @keyframes holo { 0% { transform: translateY(0); } 100% { transform: translateY(500px); } }
+
+        .t-top { border-bottom: 1px dashed rgba(212, 175, 55, 0.3); padding-bottom: 12px; margin-bottom: 15px; display: flex; justify-content: space-between; }
+        .t-logo { color: var(--line-color); font-family: 'Cinzel'; font-weight: bold; letter-spacing: 2px; }
+        
+        .t-code { font-size: 3.5rem; color: #fff; font-family: 'Cinzel'; line-height: 1; margin-bottom: 5px; text-shadow: 0 0 15px rgba(255,255,255,0.2); }
+        .t-name { font-size: 1rem; color: var(--accent-gold); margin-bottom: 20px; letter-spacing: 3px; text-transform: uppercase; }
+        
+        .t-info { background: rgba(255, 255, 255, 0.03); padding: 12px; border-left: 2px solid var(--line-color); }
+        .t-label { font-size: 0.6rem; color: #666; text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 4px; }
+        .t-val { font-size: 0.85rem; color: #eee; line-height: 1.4; }
+
+        .save-hint { margin-top: 30px; color: #444; font-size: 0.7rem; letter-spacing: 2px; }
+
+        /* Loading Indicator */
+        .loader {
+            width: 20px; height: 20px; border: 2px solid rgba(255,255,255,0.2);
+            border-top-color: var(--line-color); border-radius: 50%;
+            animation: spin 1s infinite linear; position: absolute; top: 50%; left: 50%; margin: -10px;
+            z-index: 0;
+        }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+    </style>
+</head>
+<body>
+
+    <div class="star-track" style="top: 50%; left: 50%; transform: translate(-50%, -50%);"></div>
+
+    <div id="app">
+        
+        <!-- Page 1: 首页 -->
+        <div id="p-landing" class="page active">
+            <div class="title-group">
+                <h1 class="main-title">自态回响</h1>
+                <div class="sub-title">ARCHETYPAL EGO ECHO</div>
+            </div>
+            
+            <div class="stone-container" onclick="goToPage('p-intro')">
+                <div class="stone"></div>
+            </div>
+            
+            <div class="enter-hint">轻触共鸣石 · 开启意识炼金</div>
+        </div>
+
+        <!-- Page 2: 引入 -->
+        <div id="p-intro" class="page">
+            <div class="intro-box">
+                <p>我们邀请你步入 <strong>“原型实验室”</strong></p>
+                <p>在这里，<span>太阳</span>、<span>贤者</span> 与 <span>圣母</span></p>
+                <p>正在等待一次对话。</p>
+                <br>
+                <p style="font-size: 0.85rem; color: #888; border-top: 1px solid #222; padding-top: 20px;">
+                    这不是一份问卷<br>而是一场直觉的潜行
+                </p>
+            </div>
+            <button class="btn-next" onclick="startQuiz()">开始潜行</button>
+        </div>
+
+        <!-- Page 3: 问卷 -->
+        <div id="p-quiz" class="page">
+            <div class="quiz-container">
+                <div class="q-progress" id="q-num">01 / 05</div>
+                <div class="q-title" id="q-text">加载中...</div>
+                
+                <div class="options-grid">
+                    <!-- Option A -->
+                    <div class="option-card" onclick="selectOption('A')">
+                        <div class="loader"></div>
+                        <img id="img-A" class="option-bg" src="" onload="this.parentElement.classList.add('loaded')">
+                        <div class="option-text">
+                            <div class="opt-main" id="text-A">...</div>
+                            <div class="opt-sub" id="sub-A">...</div>
+                        </div>
+                    </div>
+                    <!-- Option B -->
+                    <div class="option-card" onclick="selectOption('B')">
+                        <div class="loader"></div>
+                        <img id="img-B" class="option-bg" src="" onload="this.parentElement.classList.add('loaded')">
+                        <div class="option-text">
+                            <div class="opt-main" id="text-B">...</div>
+                            <div class="opt-sub" id="sub-B">...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Page 4: 结果 -->
+        <div id="p-result" class="page">
+            <div class="result-view">
+                <div class="ticket-wrap">
+                    <div class="ticket">
+                        <div class="t-top">
+                            <span class="t-logo">SOULMEND</span>
+                            <span style="font-family: monospace; color: #555; font-size: 0.7rem;">NO.82103</span>
+                        </div>
+                        
+                        <div class="t-code" id="res-code">TE</div>
+                        <div class="t-name" id="res-name">外倾思维型</div>
+                        
+                        <div class="t-info">
+                            <span class="t-label">Soul Prescription / 意识处方</span>
+                            <div class="t-val" id="res-rx">建议体验：火漆印章<br>将流动的秩序凝固成形。</div>
+                        </div>
+
+                        <div style="margin-top: 20px; height: 20px; background: repeating-linear-gradient(90deg, #333, #333 2px, transparent 2px, transparent 4px); opacity: 0.5;"></div>
+                        
+                        <div style="position: absolute; bottom: 15px; right: 20px; text-align: right;">
+                            <span style="display: block; font-size: 0.6rem; color: #444;">VALID DATE</span>
+                            <span style="font-family: 'Cinzel'; color: var(--accent-gold); font-size: 0.8rem;">2025.11.20</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="save-hint">请截图保存入场券</div>
+                <div style="margin-top: 10px; font-size: 0.6rem; color: #333;">ICIBUILDING 4F 401</div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 文案与图片配置 (使用稳定的 Unsplash Source) ---
+        const quizData = [
+            {
+                question: "当意识的潮水上涨，你倾向于让它流向何方？",
+                A: { 
+                    text: "向外奔涌", sub: "汇入星海的喧嚣", type: "E", 
+                    img: "https://images.unsplash.com/photo-1533134486753-c833f0ed4866?q=80&w=800" // 赛博/光影/人群
+                },
+                B: { 
+                    text: "向内退守", sub: "凝视深渊的静谧", type: "I", 
+                    img: "https://images.unsplash.com/photo-1518066000714-58c45f1a2c0a?q=80&w=800" // 迷雾森林/幽暗
+                }
+            },
+            {
+                question: "面对一朵枯萎的玫瑰，你首先看到的是？",
+                A: { 
+                    text: "时间的残痕", sub: "花瓣的真实触感", type: "S", 
+                    img: "https://images.unsplash.com/photo-1533616688419-b7a585564566?q=80&w=800" // 枯萎花朵特写
+                },
+                B: { 
+                    text: "新生的隐喻", sub: "逝去背后的象征", type: "N", 
+                    img: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=800" // 抽象流体/烟雾
+                }
+            },
+            {
+                question: "炼金术士递给你两瓶药剂，你会饮下哪瓶？",
+                A: { 
+                    text: "真理之水", sub: "虽苦涩但绝对清醒", type: "T", 
+                    img: "https://images.unsplash.com/photo-1502082553048-f009c37129b9?q=80&w=800" // 冰/几何/冷色调
+                },
+                B: { 
+                    text: "共鸣之酒", sub: "虽致幻但极致温柔", type: "F", 
+                    img: "https://imgs.699pic.com/images/600/809/979.jpg!seo.v1" // 红色/液体/暖色调
+                }
+            },
+            {
+                question: "你更愿意栖息在怎样的构筑中？",
+                A: { 
+                    text: "晶体宫殿", sub: "永恒不变的秩序", type: "T", 
+                    img: "https://picx.zhimg.com/f910f6af23bb07d24e629b457e85e567_r.jpg?source=1def8aca" // 建筑/结构
+                },
+                B: { 
+                    text: "云端蜃楼", sub: "随风变幻的流动", type: "F", 
+                    img: "https://q6.itc.cn/q_70/images03/20240804/93d20476200f4f0cafa0c7c3c194966c.jpeg" // 水波/云/极光
+                }
+            },
+            {
+                question: "最后，选择一种光芒作为你的灵魂底色。",
+                A: { 
+                    text: "太阳金", sub: "荣耀与显化", type: "E", 
+                    img: "https://imgs.699pic.com/images/700/165/065.jpg!seo.v1" // 金色/光芒
+                },
+                B: { 
+                    text: "月光银", sub: "神秘与沉思", type: "I", 
+                    img: "https://imgs.699pic.com/images/601/177/384.jpg!seo.v1" // 月球表面/银色
+                }
+            }
+        ];
+
+        // --- 逻辑控制 ---
+        let currentStep = 0;
+        let scores = { E:0, I:0, S:0, N:0, T:0, F:0 };
+
+        function goToPage(id) {
+            document.querySelectorAll('.page').forEach(p => {
+                if(p.id === id) {
+                    p.classList.remove('exit');
+                    p.classList.add('active');
+                } else {
+                    if(p.classList.contains('active')) p.classList.add('exit');
+                    p.classList.remove('active');
+                }
+            });
+        }
+
+        function startQuiz() {
+            currentStep = 0;
+            scores = { E:0, I:0, S:0, N:0, T:0, F:0 }; // Reset
+            loadQuestion();
+            goToPage('p-quiz');
+        }
+
+        function loadQuestion() {
+            const data = quizData[currentStep];
+            document.getElementById('q-num').innerText = `0${currentStep + 1} / 05`;
+            document.getElementById('q-text').innerText = data.question;
+            
+            // Reset images
+            const cardA = document.querySelector('.option-card:nth-child(1)');
+            const cardB = document.querySelector('.option-card:nth-child(2)');
+            cardA.classList.remove('loaded');
+            cardB.classList.remove('loaded');
+
+            // Set Data
+            updateCard(cardA, data.A, 'A');
+            updateCard(cardB, data.B, 'B');
+        }
+
+        function updateCard(card, data, id) {
+            const img = card.querySelector('img');
+            const main = card.querySelector('.opt-main');
+            const sub = card.querySelector('.opt-sub');
+            
+            img.src = data.img;
+            main.innerText = data.text;
+            sub.innerText = data.sub;
+        }
+
+        function selectOption(choice) {
+            const data = quizData[currentStep];
+            const type = choice === 'A' ? data.A.type : data.B.type;
+            scores[type]++;
+
+            currentStep++;
+            if(currentStep < quizData.length) {
+                // Transition effect
+                const grid = document.querySelector('.options-grid');
+                grid.style.opacity = 0;
+                setTimeout(() => {
+                    loadQuestion();
+                    grid.style.opacity = 1;
+                }, 300);
+            } else {
+                calculateResult();
+            }
+        }
+
+        function calculateResult() {
+            // 1. Determine E vs I
+            const ei = scores.E >= scores.I ? 'E' : 'I';
+            
+            // 2. Determine Function (Simplified logic for demo)
+            // Compare T vs F, S vs N, pick the dominant pair or strongest trait
+            let func = 'T';
+            let max = 0;
+            ['S', 'N', 'T', 'F'].forEach(f => {
+                if(scores[f] > max) { max = scores[f]; func = f; }
+            });
+            
+            // Mapping Function to Archetype Name
+            const code = func + ei.toLowerCase(); // e.g., Te, Ni
+            const resultKey = `${func}_${ei}`;
+            
+            showResult(resultKey);
+        }
+
+        const resultsDB = {
+            'T_E': { name: '外倾思维型', en: 'The Director', rx: '体验项目：火漆印章<br>将流动的秩序凝固成形，构建权力的徽章。' },
+            'T_I': { name: '内倾思维型', en: 'The Analyst', rx: '体验项目：特调奶茶<br>在回甘的层次中，梳理内心深邃的逻辑。' },
+            'F_E': { name: '外倾情感型', en: 'The Empath', rx: '体验项目：香包DIY<br>将温暖的情意编织入物，与世界建立芬芳的连结。' },
+            'F_I': { name: '内倾情感型', en: 'The Idealist', rx: '体验项目：火漆印章<br>用色彩的熔融，表达内心无法言说却炽热的真理。' },
+            'S_E': { name: '外倾感觉型', en: 'The Performer', rx: '体验项目：即兴互动<br>捕捉当下的感官刺激，你是舞台绝对的焦点。' },
+            'S_I': { name: '内倾感觉型', en: 'The Guardian', rx: '体验项目：香包DIY<br>唤醒草木记忆，为传统的根基注入新生的触角。' },
+            'N_E': { name: '外倾直觉型', en: 'The Visionary', rx: '体验项目：特调奶茶<br>未知的味蕾碰撞，只为激发你那万千可能性的灵感。' },
+            'N_I': { name: '内倾直觉型', en: 'The Mystic', rx: '体验项目：火漆印章<br>在重复的按压仪式中，让深远的奥秘落地生根。' }
+        };
+
+        function showResult(key) {
+            // Fallback
+            const data = resultsDB[key] || resultsDB['T_E'];
+            
+            // Map codes like "Te" "Fi" based on key
+            const func = key.split('_')[0];
+            const orient = key.split('_')[1] === 'E' ? 'e' : 'i';
+            
+            document.getElementById('res-code').innerText = func + orient;
+            document.getElementById('res-name').innerText = data.name;
+            document.getElementById('res-rx').innerHTML = data.rx;
+
+            goToPage('p-result');
+        }
+
+    </script>
+</body>
+</html>
